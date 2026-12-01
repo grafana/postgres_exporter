@@ -185,7 +185,6 @@ const (
 		SELECT percentile_cont(0.1)
 			WITHIN GROUP (ORDER BY total_time)
 			FROM pg_stat_statements
-			%s
 		)
 		%s
 	ORDER BY seconds_total DESC
@@ -209,7 +208,6 @@ const (
 		SELECT percentile_cont(0.1)
 			WITHIN GROUP (ORDER BY total_exec_time)
 			FROM pg_stat_statements(false)
-			%s
 		)
 		%s
 	ORDER BY seconds_total DESC
@@ -233,7 +231,6 @@ const (
 		SELECT percentile_cont(0.1)
 			WITHIN GROUP (ORDER BY total_exec_time)
 			FROM pg_stat_statements(false)
-			%s
 		)
 		%s
 	ORDER BY seconds_total DESC
@@ -249,14 +246,6 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	filter.addIncludeExclude("pg_database.datname", c.includedDatabases, c.excludedDatabases)
 	filter.addIncludeExclude("pg_get_userbyid(userid)", c.includedUsers, c.excludedUsers)
 	filterClause, args := filter.andClause()
-	// Apply the same filters to the percentile threshold subquery so excluded
-	// databases or users cannot skew the cutoff for the statements we keep.
-	// PostgreSQL allows reusing the same positional placeholders ($1, $2, ...),
-	// so args does not need to be duplicated.
-	thresholdFilter := ""
-	if where, _ := filter.whereClause(); where != "" {
-		thresholdFilter = "JOIN pg_database ON pg_database.oid = pg_stat_statements.dbid " + where
-	}
 	statementLimit := defaultStatementLimit
 	if c.statementLimit > 0 {
 		statementLimit = fmt.Sprintf("%d", c.statementLimit)
@@ -265,11 +254,11 @@ func (c PGStatStatementsCollector) Update(ctx context.Context, instance *instanc
 	var query string
 	switch {
 	case instance.version.GE(semver.MustParse("17.0.0")):
-		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.includeQueryStatement, thresholdFilter, filterClause, statementLimit)
+		query = fmt.Sprintf(pgStatStatementsQuery_PG17, querySelect, c.includeQueryStatement, filterClause, statementLimit)
 	case instance.version.GE(semver.MustParse("13.0.0")):
-		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.includeQueryStatement, thresholdFilter, filterClause, statementLimit)
+		query = fmt.Sprintf(pgStatStatementsQuery_PG13, querySelect, c.includeQueryStatement, filterClause, statementLimit)
 	default:
-		query = fmt.Sprintf(pgStatStatementsQuery, querySelect, thresholdFilter, filterClause, statementLimit)
+		query = fmt.Sprintf(pgStatStatementsQuery, querySelect, filterClause, statementLimit)
 	}
 
 	db := instance.getDB()
