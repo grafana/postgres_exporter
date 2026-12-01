@@ -22,6 +22,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
+	"github.com/prometheus/common/promslog"
 	"github.com/smartystreets/goconvey/convey"
 )
 
@@ -131,5 +132,45 @@ func TestPGLocksCollectorWithFilters(t *testing.T) {
 				t.Errorf("there were unfulfilled expectations: %s", err)
 			}
 		})
+	}
+}
+
+func TestPGLocksCollectorWithBlankIncludeEntriesRunsUnfilteredQuery(t *testing.T) {
+	p, err := NewPostgresCollector(promslog.NewNopLogger(), nil, "postgresql://local", []string{locksSubsystem},
+		WithLocksConfig(LocksConfig{IncludeDatabases: []string{"", " "}}))
+	if err != nil {
+		t.Fatalf("NewPostgresCollector() error = %v", err)
+	}
+
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("Error opening a stub db connection: %s", err)
+	}
+	defer db.Close()
+
+	inst := &instance{db: db}
+	rows := sqlmock.NewRows([]string{"datname", "mode", "count"}).
+		AddRow("app", "accesssharelock", 7)
+	mock.ExpectQuery(sanitizeQuery(pgLocksQuery)).WithoutArgs().WillReturnRows(rows)
+
+	ch := make(chan prometheus.Metric)
+	go func() {
+		defer close(ch)
+		if err := p.Collectors[locksSubsystem].Update(context.Background(), inst, ch); err != nil {
+			t.Errorf("Error calling PGLocksCollector.Update: %s", err)
+		}
+	}()
+
+	expected := MetricResult{
+		labels:     labelMap{"datname": "app", "mode": "accesssharelock"},
+		value:      7,
+		metricType: dto.MetricType_GAUGE,
+	}
+	convey.Convey("Metrics comparison", t, func() {
+		m := readMetric(<-ch)
+		convey.So(expected, convey.ShouldResemble, m)
+	})
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("there were unfulfilled expectations: %s", err)
 	}
 }

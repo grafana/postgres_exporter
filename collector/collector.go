@@ -37,6 +37,14 @@ type StatStatementsConfig struct {
 	ExcludeUsers     []string
 }
 
+func (c StatStatementsConfig) normalize() StatStatementsConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	c.IncludeUsers = normalizeList(c.IncludeUsers)
+	c.ExcludeUsers = normalizeList(c.ExcludeUsers)
+	return c
+}
+
 func (c StatStatementsConfig) validate() error {
 	if err := validateNoOverlap(c.IncludeDatabases, c.ExcludeDatabases, statStatementsSubsystem, "include_databases", "exclude_databases"); err != nil {
 		return err
@@ -49,6 +57,12 @@ type StatDatabaseConfig struct {
 	ExcludeDatabases []string
 }
 
+func (c StatDatabaseConfig) normalize() StatDatabaseConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	return c
+}
+
 func (c StatDatabaseConfig) validate() error {
 	return validateNoOverlap(c.IncludeDatabases, c.ExcludeDatabases, statDatabaseSubsystem, "include_databases", "exclude_databases")
 }
@@ -56,6 +70,12 @@ func (c StatDatabaseConfig) validate() error {
 type LocksConfig struct {
 	IncludeDatabases []string
 	ExcludeDatabases []string
+}
+
+func (c LocksConfig) normalize() LocksConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	return c
 }
 
 func (c LocksConfig) validate() error {
@@ -205,6 +225,7 @@ func WithCollectionTimeout(s string) Option {
 
 func WithStatStatementsConfig(cfg StatStatementsConfig) Option {
 	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
 		if err := cfg.validate(); err != nil {
 			return err
 		}
@@ -215,6 +236,7 @@ func WithStatStatementsConfig(cfg StatStatementsConfig) Option {
 
 func WithStatDatabaseConfig(cfg StatDatabaseConfig) Option {
 	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
 		if err := cfg.validate(); err != nil {
 			return err
 		}
@@ -225,6 +247,7 @@ func WithStatDatabaseConfig(cfg StatDatabaseConfig) Option {
 
 func WithLocksConfig(cfg LocksConfig) Option {
 	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
 		if err := cfg.validate(); err != nil {
 			return err
 		}
@@ -249,15 +272,21 @@ func validateNoOverlap(include, exclude []string, collectorName, includeField, e
 	return nil
 }
 
-// splitList parses a comma-separated flag value, dropping empty entries.
-func splitList(s string) []string {
-	var items []string
-	for item := range strings.SplitSeq(s, ",") {
+// normalizeList returns a new slice with each entry trimmed and empty entries
+// dropped, so blank-only input means no filter.
+func normalizeList(items []string) []string {
+	var normalized []string
+	for _, item := range items {
 		if trimmed := strings.TrimSpace(item); trimmed != "" {
-			items = append(items, trimmed)
+			normalized = append(normalized, trimmed)
 		}
 	}
-	return items
+	return normalized
+}
+
+// splitList parses a comma-separated flag value, dropping empty entries.
+func splitList(s string) []string {
+	return normalizeList(strings.Split(s, ","))
 }
 
 // Describe implements the prometheus.Collector interface.

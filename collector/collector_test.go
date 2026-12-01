@@ -216,6 +216,11 @@ func TestNewPostgresCollectorRejectsOverlappingFilters(t *testing.T) {
 			option:  WithLocksConfig(LocksConfig{IncludeDatabases: []string{"app"}, ExcludeDatabases: []string{"app"}}),
 			wantErr: `locks: include_databases and exclude_databases cannot both contain "app"`,
 		},
+		{
+			name:    "locks databases differing only by whitespace",
+			option:  WithLocksConfig(LocksConfig{IncludeDatabases: []string{" app"}, ExcludeDatabases: []string{"app "}}),
+			wantErr: `locks: include_databases and exclude_databases cannot both contain "app"`,
+		},
 	}
 
 	for _, tc := range tests {
