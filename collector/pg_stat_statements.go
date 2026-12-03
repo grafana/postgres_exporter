@@ -107,9 +107,6 @@ func NewPGStatStatementsCollector(config collectorConfig) (Collector, error) {
 			IncludeUsers:     splitList(*includedUsersFlag),
 			ExcludeUsers:     splitList(*excludedUsersFlag),
 		}
-		if err := cfg.validate(); err != nil {
-			return nil, err
-		}
 	}
 
 	return &PGStatStatementsCollector{

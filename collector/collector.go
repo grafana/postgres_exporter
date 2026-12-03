@@ -27,6 +27,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// StatStatementsConfig configures the stat_statements collector. An empty
+// include list means no include filter. A name in both an include list and the
+// matching exclude list is excluded.
 type StatStatementsConfig struct {
 	IncludeQuery     bool
 	QueryLength      uint
@@ -45,13 +48,8 @@ func (c StatStatementsConfig) normalize() StatStatementsConfig {
 	return c
 }
 
-func (c StatStatementsConfig) validate() error {
-	if err := validateNoOverlap(c.IncludeDatabases, c.ExcludeDatabases, statStatementsSubsystem, "include_databases", "exclude_databases"); err != nil {
-		return err
-	}
-	return validateNoOverlap(c.IncludeUsers, c.ExcludeUsers, statStatementsSubsystem, "include_users", "exclude_users")
-}
-
+// StatDatabaseConfig configures the stat_database collector. An empty include
+// list means no include filter. A name in both lists is excluded.
 type StatDatabaseConfig struct {
 	IncludeDatabases []string
 	ExcludeDatabases []string
@@ -63,10 +61,8 @@ func (c StatDatabaseConfig) normalize() StatDatabaseConfig {
 	return c
 }
 
-func (c StatDatabaseConfig) validate() error {
-	return validateNoOverlap(c.IncludeDatabases, c.ExcludeDatabases, statDatabaseSubsystem, "include_databases", "exclude_databases")
-}
-
+// LocksConfig configures the locks collector. An empty include list means no
+// include filter. A name in both lists is excluded.
 type LocksConfig struct {
 	IncludeDatabases []string
 	ExcludeDatabases []string
@@ -76,10 +72,6 @@ func (c LocksConfig) normalize() LocksConfig {
 	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
 	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
 	return c
-}
-
-func (c LocksConfig) validate() error {
-	return validateNoOverlap(c.IncludeDatabases, c.ExcludeDatabases, locksSubsystem, "include_databases", "exclude_databases")
 }
 
 var (
@@ -226,9 +218,6 @@ func WithCollectionTimeout(s string) Option {
 func WithStatStatementsConfig(cfg StatStatementsConfig) Option {
 	return func(e *PostgresCollector) error {
 		cfg := cfg.normalize()
-		if err := cfg.validate(); err != nil {
-			return err
-		}
 		e.statStatementsConfig = &cfg
 		return nil
 	}
@@ -237,9 +226,6 @@ func WithStatStatementsConfig(cfg StatStatementsConfig) Option {
 func WithStatDatabaseConfig(cfg StatDatabaseConfig) Option {
 	return func(e *PostgresCollector) error {
 		cfg := cfg.normalize()
-		if err := cfg.validate(); err != nil {
-			return err
-		}
 		e.statDatabaseConfig = &cfg
 		return nil
 	}
@@ -248,28 +234,9 @@ func WithStatDatabaseConfig(cfg StatDatabaseConfig) Option {
 func WithLocksConfig(cfg LocksConfig) Option {
 	return func(e *PostgresCollector) error {
 		cfg := cfg.normalize()
-		if err := cfg.validate(); err != nil {
-			return err
-		}
 		e.locksConfig = &cfg
 		return nil
 	}
-}
-
-func validateNoOverlap(include, exclude []string, collectorName, includeField, excludeField string) error {
-	if len(include) == 0 || len(exclude) == 0 {
-		return nil
-	}
-	excluded := make(map[string]struct{}, len(exclude))
-	for _, item := range exclude {
-		excluded[item] = struct{}{}
-	}
-	for _, item := range include {
-		if _, ok := excluded[item]; ok {
-			return fmt.Errorf("%s: %s and %s cannot both contain %q", collectorName, includeField, excludeField, item)
-		}
-	}
-	return nil
 }
 
 // normalizeList returns a new slice with each entry trimmed and empty entries

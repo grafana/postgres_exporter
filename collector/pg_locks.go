@@ -60,9 +60,6 @@ func NewPGLocksCollector(config collectorConfig) (Collector, error) {
 			IncludeDatabases: splitList(*locksIncludedDatabasesFlag),
 			ExcludeDatabases: splitList(*locksExcludedDatabasesFlag),
 		}
-		if err := cfg.validate(); err != nil {
-			return nil, err
-		}
 	}
 
 	return &PGLocksCollector{
