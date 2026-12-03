@@ -62,9 +62,6 @@ func NewPGStatDatabaseCollector(config collectorConfig) (Collector, error) {
 			IncludeDatabases: splitList(*statDatabaseIncludedDatabasesFlag),
 			ExcludeDatabases: splitList(*statDatabaseExcludedDatabasesFlag),
 		}
-		if err := cfg.validate(); err != nil {
-			return nil, err
-		}
 	}
 
 	return &PGStatDatabaseCollector{
