@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,12 +27,51 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+// StatStatementsConfig configures the stat_statements collector. An empty
+// include list means no include filter. A name in both an include list and the
+// matching exclude list is excluded.
 type StatStatementsConfig struct {
 	IncludeQuery     bool
 	QueryLength      uint
 	Limit            uint
+	IncludeDatabases []string
 	ExcludeDatabases []string
+	IncludeUsers     []string
 	ExcludeUsers     []string
+}
+
+func (c StatStatementsConfig) normalize() StatStatementsConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	c.IncludeUsers = normalizeList(c.IncludeUsers)
+	c.ExcludeUsers = normalizeList(c.ExcludeUsers)
+	return c
+}
+
+// StatDatabaseConfig configures the stat_database collector. An empty include
+// list means no include filter. A name in both lists is excluded.
+type StatDatabaseConfig struct {
+	IncludeDatabases []string
+	ExcludeDatabases []string
+}
+
+func (c StatDatabaseConfig) normalize() StatDatabaseConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	return c
+}
+
+// LocksConfig configures the locks collector. An empty include list means no
+// include filter. A name in both lists is excluded.
+type LocksConfig struct {
+	IncludeDatabases []string
+	ExcludeDatabases []string
+}
+
+func (c LocksConfig) normalize() LocksConfig {
+	c.IncludeDatabases = normalizeList(c.IncludeDatabases)
+	c.ExcludeDatabases = normalizeList(c.ExcludeDatabases)
+	return c
 }
 
 var (
@@ -73,6 +113,8 @@ type collectorConfig struct {
 	excludeDatabases []string
 
 	statStatementsConfig *StatStatementsConfig
+	statDatabaseConfig   *StatDatabaseConfig
+	locksConfig          *LocksConfig
 }
 
 func registerCollector(name string, isDefaultEnabled bool, createFunc func(collectorConfig) (Collector, error)) {
@@ -93,6 +135,8 @@ type PostgresCollector struct {
 	CollectionTimeout time.Duration
 
 	statStatementsConfig *StatStatementsConfig
+	statDatabaseConfig   *StatDatabaseConfig
+	locksConfig          *LocksConfig
 }
 
 type Option func(*PostgresCollector) error
@@ -133,6 +177,8 @@ func NewPostgresCollector(logger *slog.Logger, excludeDatabases []string, dsn st
 			logger:               logger.With("collector", key),
 			excludeDatabases:     excludeDatabases,
 			statStatementsConfig: p.statStatementsConfig,
+			statDatabaseConfig:   p.statDatabaseConfig,
+			locksConfig:          p.locksConfig,
 		})
 		if err != nil {
 			return nil, err
@@ -171,9 +217,43 @@ func WithCollectionTimeout(s string) Option {
 
 func WithStatStatementsConfig(cfg StatStatementsConfig) Option {
 	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
 		e.statStatementsConfig = &cfg
 		return nil
 	}
+}
+
+func WithStatDatabaseConfig(cfg StatDatabaseConfig) Option {
+	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
+		e.statDatabaseConfig = &cfg
+		return nil
+	}
+}
+
+func WithLocksConfig(cfg LocksConfig) Option {
+	return func(e *PostgresCollector) error {
+		cfg := cfg.normalize()
+		e.locksConfig = &cfg
+		return nil
+	}
+}
+
+// normalizeList returns a new slice with each entry trimmed and empty entries
+// dropped, so blank-only input means no filter.
+func normalizeList(items []string) []string {
+	var normalized []string
+	for _, item := range items {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			normalized = append(normalized, trimmed)
+		}
+	}
+	return normalized
+}
+
+// splitList parses a comma-separated flag value, dropping empty entries.
+func splitList(s string) []string {
+	return normalizeList(strings.Split(s, ","))
 }
 
 // Describe implements the prometheus.Collector interface.
