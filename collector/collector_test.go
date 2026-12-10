@@ -190,48 +190,57 @@ func TestNewPostgresCollectorPassesFilterConfigs(t *testing.T) {
 	}
 }
 
-func TestNewPostgresCollectorRejectsOverlappingFilters(t *testing.T) {
-	tests := []struct {
-		name    string
-		option  Option
-		wantErr string
-	}{
-		{
-			name:    "stat_statements databases",
-			option:  WithStatStatementsConfig(StatStatementsConfig{IncludeDatabases: []string{"app"}, ExcludeDatabases: []string{"app"}}),
-			wantErr: `stat_statements: include_databases and exclude_databases cannot both contain "app"`,
-		},
-		{
-			name:    "stat_statements users",
-			option:  WithStatStatementsConfig(StatStatementsConfig{IncludeUsers: []string{"app_user"}, ExcludeUsers: []string{"monitor", "app_user"}}),
-			wantErr: `stat_statements: include_users and exclude_users cannot both contain "app_user"`,
-		},
-		{
-			name:    "stat_database databases",
-			option:  WithStatDatabaseConfig(StatDatabaseConfig{IncludeDatabases: []string{"app"}, ExcludeDatabases: []string{"app"}}),
-			wantErr: `stat_database: include_databases and exclude_databases cannot both contain "app"`,
-		},
-		{
-			name:    "locks databases",
-			option:  WithLocksConfig(LocksConfig{IncludeDatabases: []string{"app"}, ExcludeDatabases: []string{"app"}}),
-			wantErr: `locks: include_databases and exclude_databases cannot both contain "app"`,
-		},
-		{
-			name:    "locks databases differing only by whitespace",
-			option:  WithLocksConfig(LocksConfig{IncludeDatabases: []string{" app"}, ExcludeDatabases: []string{"app "}}),
-			wantErr: `locks: include_databases and exclude_databases cannot both contain "app"`,
-		},
+func TestNewPostgresCollectorAcceptsOverlappingFilters(t *testing.T) {
+	c, err := NewPostgresCollector(
+		promslog.NewNopLogger(),
+		nil,
+		"postgresql://local",
+		[]string{statStatementsSubsystem, statDatabaseSubsystem, locksSubsystem},
+		WithStatStatementsConfig(StatStatementsConfig{
+			IncludeDatabases: []string{"app"},
+			ExcludeDatabases: []string{"app"},
+			IncludeUsers:     []string{"app_user", "monitor"},
+			ExcludeUsers:     []string{"monitor"},
+		}),
+		WithStatDatabaseConfig(StatDatabaseConfig{
+			IncludeDatabases: []string{"app"},
+			ExcludeDatabases: []string{"app"},
+		}),
+		WithLocksConfig(LocksConfig{
+			IncludeDatabases: []string{" app"},
+			ExcludeDatabases: []string{"app "},
+		}),
+	)
+	if err != nil {
+		t.Fatalf("NewPostgresCollector() error = %v", err)
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := NewPostgresCollector(promslog.NewNopLogger(), nil, "postgresql://local", nil, tc.option)
-			if err == nil {
-				t.Fatalf("NewPostgresCollector() error = nil, want %q", tc.wantErr)
-			}
-			if err.Error() != tc.wantErr {
-				t.Fatalf("NewPostgresCollector() error = %q, want %q", err.Error(), tc.wantErr)
-			}
-		})
+	statStatements, ok := c.Collectors[statStatementsSubsystem].(*PGStatStatementsCollector)
+	if !ok {
+		t.Fatalf("stat_statements collector type = %T, want *PGStatStatementsCollector", c.Collectors[statStatementsSubsystem])
+	}
+	if !reflect.DeepEqual(statStatements.includedDatabases, []string{"app"}) ||
+		!reflect.DeepEqual(statStatements.excludedDatabases, []string{"app"}) ||
+		!reflect.DeepEqual(statStatements.includedUsers, []string{"app_user", "monitor"}) ||
+		!reflect.DeepEqual(statStatements.excludedUsers, []string{"monitor"}) {
+		t.Fatalf("stat_statements filters = %+v, want both overlapping lists unchanged", statStatements)
+	}
+
+	statDatabase, ok := c.Collectors[statDatabaseSubsystem].(*PGStatDatabaseCollector)
+	if !ok {
+		t.Fatalf("stat_database collector type = %T, want *PGStatDatabaseCollector", c.Collectors[statDatabaseSubsystem])
+	}
+	if !reflect.DeepEqual(statDatabase.includedDatabases, []string{"app"}) ||
+		!reflect.DeepEqual(statDatabase.excludedDatabases, []string{"app"}) {
+		t.Fatalf("stat_database filters = %+v, want both overlapping lists unchanged", statDatabase)
+	}
+
+	locks, ok := c.Collectors[locksSubsystem].(*PGLocksCollector)
+	if !ok {
+		t.Fatalf("locks collector type = %T, want *PGLocksCollector", c.Collectors[locksSubsystem])
+	}
+	if !reflect.DeepEqual(locks.includedDatabases, []string{"app"}) ||
+		!reflect.DeepEqual(locks.excludedDatabases, []string{"app"}) {
+		t.Fatalf("locks filters = %+v, want both overlapping lists trimmed", locks)
 	}
 }

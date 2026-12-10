@@ -60,9 +60,6 @@ func NewPGLocksCollector(config collectorConfig) (Collector, error) {
 			IncludeDatabases: splitList(*locksIncludedDatabasesFlag),
 			ExcludeDatabases: splitList(*locksExcludedDatabasesFlag),
 		}
-		if err := cfg.validate(); err != nil {
-			return nil, err
-		}
 	}
 
 	return &PGLocksCollector{
@@ -116,7 +113,7 @@ var (
 		      lower(mode)
 		  ) AS tmp2 ON tmp.mode = tmp2.mode 
 		  and pg_database.oid = tmp2.database 
-		%sORDER BY 
+		%sORDER BY
 		  1
 	`
 

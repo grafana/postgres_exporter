@@ -840,6 +840,17 @@ func TestPGStatStatementsCollectorWithIncludeFilters(t *testing.T) {
 				pq.Array([]string{"monitoring"}),
 			},
 		},
+		{
+			name:          "user in both include and exclude lists",
+			version:       "17.0.0",
+			includedUsers: []string{"app_user", "monitoring"},
+			excludedUsers: []string{"monitoring"},
+			wantFilter:    "AND pg_get_userbyid(userid) = ANY($1) AND pg_get_userbyid(userid) != ALL($2)",
+			wantArgs: []driver.Value{
+				pq.Array([]string{"app_user", "monitoring"}),
+				pq.Array([]string{"monitoring"}),
+			},
+		},
 	}
 
 	columns := []string{"user", "datname", "queryid", "calls_total", "seconds_total", "rows_total", "block_read_seconds_total", "block_write_seconds_total"}

@@ -152,7 +152,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Comma-separated list of database names to include in `pg_locks` metrics. Default is all.
 
 * `--collector.locks.exclude_databases`
-  Comma-separated list of database names to exclude from `pg_locks` metrics. Default is none. Cannot overlap `include_databases`.
+  Comma-separated list of database names to exclude from `pg_locks` metrics. Default is none. A database also listed in `include_databases` is excluded.
 
 * `[no-]collector.long_running_transactions`
   Enable the `long_running_transactions` collector (default: disabled).
@@ -194,7 +194,7 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Comma-separated list of database names to include in `pg_stat_database` metrics. Default is all.
 
 * `--collector.stat_database.exclude_databases`
-  Comma-separated list of database names to exclude from `pg_stat_database` metrics. Default is none. Cannot overlap `include_databases`.
+  Comma-separated list of database names to exclude from `pg_stat_database` metrics. Default is none. A database also listed in `include_databases` is excluded.
 
 * `[no-]collector.stat_progress_vacuum`
   Enable the `stat_progress_vacuum` collector (default: enabled).
@@ -218,13 +218,13 @@ This will build the docker image as `prometheuscommunity/postgres_exporter:${bra
   Comma-separated list of database names to include in `pg_stat_statements` metrics. Default is all.
 
 * `--collector.stat_statements.exclude_databases`
-  Comma-separated list of database names to exclude from `pg_stat_statements` metrics. Default is none. Cannot overlap `include_databases`.
+  Comma-separated list of database names to exclude from `pg_stat_statements` metrics. Default is none. A database also listed in `include_databases` is excluded.
 
 * `--collector.stat_statements.include_users`
   Comma-separated list of user names to include in `pg_stat_statements` metrics. Default is all.
 
 * `--collector.stat_statements.exclude_users`
-  Comma-separated list of user names to exclude from `pg_stat_statements` metrics. Default is none. Cannot overlap `include_users`.
+  Comma-separated list of user names to exclude from `pg_stat_statements` metrics. Default is none. A user also listed in `include_users` is excluded.
 
 * `[no-]collector.stat_user_tables`
   Enable the `stat_user_tables` collector (default: enabled).
